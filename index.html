@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Scrum Board – Class Exercise (Blank, Acceptance Criteria)</title>
+<style>
+  :root{
+    --bg:#0f172a; --panel:#101827; --panel-2:#1f2937; --text:#e5e7eb; --muted:#94a3b8;
+    --accent:#22c55e; --accent-2:#3b82f6; --warning:#f59e0b; --danger:#ef4444;
+  }
+  *{box-sizing:border-box} html,body{height:100%}
+  body{margin:0; background:#0f172a; color:var(--text);
+       font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,Ubuntu,"Helvetica Neue",Arial,"Noto Sans",sans-serif;}
+  header{position:sticky; top:0; z-index:50; background:#0f172a; border-bottom:1px solid #1f2937; padding:14px 16px}
+  h1{margin:0; font-size:22px}
+  .sub{color:var(--muted); font-size:.92rem; margin-top:4px}
+  .controls{margin-top:10px; display:flex; gap:8px; flex-wrap:wrap}
+  button{border:1px solid #334155; background:var(--panel-2); color:var(--text);
+         padding:9px 12px; border-radius:10px; cursor:pointer; font-weight:700}
+  button:hover{filter:brightness(1.05)} button:focus{outline:2px solid #3b82f6; outline-offset:2px}
+  .btn-primary{background:var(--accent-2); border-color:#2563eb}
+  .btn-success{background:var(--accent); border-color:#16a34a}
+  .btn-danger{background:var(--danger); border-color:#b91c1c}
+  .btn-warning{background:var(--warning); border-color:#d97706}
+  main{padding:20px}
+  .board{display:grid; grid-template-columns:repeat(4,1fr); gap:14px}
+  @media(max-width:1000px){.board{grid-template-columns:repeat(2,1fr)}}
+  @media(max-width:600px){.board{grid-template-columns:1fr}}
+  .column{background:var(--panel); border:1px solid #1f2937; border-radius:14px; display:flex; min-height:300px}
+  .col{display:flex; flex-direction:column; width:100%}
+  .col-header{display:flex; align-items:center; justify-content:space-between; padding:12px 14px; border-bottom:1px solid #1f2937}
+  .col-title{font-weight:800; letter-spacing:.3px}
+  .wip{color:var(--muted); font-size:.85rem}
+  .dropzone{flex:1; padding:12px; display:flex; flex-direction:column; gap:10px}
+  .dropzone.dragover{outline:2px dashed var(--accent-2); outline-offset:-6px; background:#0b122242}
+  .card{background:var(--panel-2); border:1px solid #374151; border-radius:12px; padding:10px 12px; cursor:grab}
+  .card:active{cursor:grabbing}
+  .card .title{font-weight:800; margin-bottom:6px}
+  .card .meta{display:flex; gap:8px; align-items:center; flex-wrap:wrap; color:var(--muted); font-size:.85rem}
+  .tag{display:inline-block; font-size:.72rem; padding:3px 8px; border-radius:999px; border:1px solid #334155; margin-top:6px}
+  .details{margin-top:8px; padding:8px; border:1px dashed #334155; border-radius:10px; background:#0f172a}
+  .details h4{margin:0 0 4px 0; font-size:.95rem}
+  .footer{display:flex; gap:8px; justify-content:flex-end; padding-top:8px}
+  .muted{color:var(--muted)}
+  .stat{font-size:.9rem; color:var(--muted); align-self:center}
+  .overlay{position:fixed; inset:0; background:#00000080; display:none; align-items:center; justify-content:center; z-index:100}
+  .overlay.show{display:flex}
+  .modal{width:min(640px,92vw); background:#0b1222; border:1px solid #1f2937; border-radius:16px; overflow:hidden}
+  .modal-header{padding:14px 16px; font-weight:900; border-bottom:1px solid #1f2937}
+  .modal-body{padding:16px; display:grid; gap:10px}
+  label{font-size:.9rem; color:var(--muted); display:block}
+  input,textarea,select{width:100%; padding:10px 12px; border-radius:10px; border:1px solid #334155; background:#0f172a; color:var(--text)}
+  textarea{min-height:76px}
+  .row{display:grid; grid-template-columns:1fr 1fr; gap:10px}
+  @media(max-width:560px){.row{grid-template-columns:1fr}}
+  .modal-actions{display:flex; gap:8px; padding:14px 16px; border-top:1px solid #1f2937; justify-content:flex-end}
+  .hidden{display:none}
+  @media print{
+    header,.controls,.overlay{display:none !important}
+    .column{break-inside:avoid}
+    body{background:white; color:black}
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>Scrum Board – Class Exercise</h1>
+  <div class="sub">Blank starter • Students add & delete cards • Includes Acceptance Criteria • Autosaves locally • Export/Import JSON</div>
+  <div class="controls">
+    <button class="btn-primary" id="addCardBtn">+ Add Card</button>
+    <button id="exportBtn">Export JSON</button>
+    <input type="file" id="importInput" accept="application/json" class="hidden" />
+    <button id="importBtn">Import JSON</button>
+    <button class="btn-warning" id="printBtn">Print</button>
+    <button class="btn-danger" id="resetBtn">Reset (Blank)</button>
+    <span class="stat" id="saveStatus">Saved</span>
+  </div>
+</header>
+
+<main>
+  <div class="board" id="board"></div>
+</main>
+
+<!-- Modal -->
+<div class="overlay" id="overlay" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+  <div class="modal" role="document">
+    <div class="modal-header" id="modalTitle">New Card</div>
+    <form id="cardForm">
+      <div class="modal-body">
+        <div>
+          <label for="cardTitle">Title</label>
+          <input id="cardTitle" required placeholder="e.g., Add daily expenses" />
+        </div>
+        <div class="row">
+          <div>
+            <label for="cardColumn">Column</label>
+            <select id="cardColumn">
+              <option value="backlog">Product Backlog</option>
+              <option value="todo">Sprint Backlog (To Do)</option>
+              <option value="inprogress">In Progress</option>
+              <option value="done">Done</option>
+            </select>
+          </div>
+          <div>
+            <label for="cardTag">Tag (optional)</label>
+            <input id="cardTag" placeholder="e.g., P1, UX, API" />
+          </div>
+        </div>
+        <div>
+          <label for="cardDesc">Description (optional)</label>
+          <textarea id="cardDesc" placeholder="Short details"></textarea>
+        </div>
+        <div>
+          <label for="cardAC">Acceptance Criteria</label>
+          <textarea id="cardAC" placeholder="- Given ... When ... Then ...&#10;- ..."></textarea>
+        </div>
+      </div>
+      <div class="modal-actions">
+        <button type="button" id="cancelBtn">Cancel</button>
+        <button type="submit" class="btn-success" id="saveCardBtn">Save</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<template id="cardTemplate">
+  <div class="card" draggable="true" tabindex="0" aria-grabbed="true">
+    <div class="title"></div>
+    <div class="meta"></div>
+    <div class="details hidden">
+      <h4>Description</h4>
+      <div class="desc muted"></div>
+      <h4 style="margin-top:8px">Acceptance Criteria</h4>
+      <div class="ac muted"></div>
+    </div>
+    <div class="footer">
+      <button class="btn" data-toggle>Details</button>
+      <button class="btn" data-edit>Edit</button>
+      <button class="btn-danger" data-delete>Delete</button>
+    </div>
+  </div>
+</template>
+
+<script>
+  const STORAGE_KEY = 'scrum_blank_ac_v3';
+  const columns = [
+    { key: 'backlog', label: 'Product Backlog', wip: '—' },
+    { key: 'todo', label: 'Sprint Backlog (To Do)', wip: '—' },
+    { key: 'inprogress', label: 'In Progress', wip: 'Limit WIP sensibly' },
+    { key: 'done', label: 'Done', wip: '✅' }
+  ];
+  const initialState = { backlog: [], todo: [], inprogress: [], done: [] };
+
+  let state = load() || clone(initialState);
+  let editing = null; // {colKey, id}
+
+  // Elements
+  const boardEl = document.getElementById('board');
+  const overlay = document.getElementById('overlay');
+  const form = document.getElementById('cardForm');
+  const modalTitle = document.getElementById('modalTitle');
+  const titleInput = document.getElementById('cardTitle');
+  const descInput = document.getElementById('cardDesc');
+  const acInput = document.getElementById('cardAC');
+  const colSelect = document.getElementById('cardColumn');
+  const tagInput = document.getElementById('cardTag');
+  const saveStatus = document.getElementById('saveStatus');
+  const cancelBtn = document.getElementById('cancelBtn');
+
+  // Build columns
+  columns.forEach(c => {
+    const col = document.createElement('section');
+    col.className = 'column';
+    col.dataset.key = c.key;
+    col.innerHTML = `<div class="col"><div class="col-header"><div class="col-title">${c.label}</div><div class="wip">${c.wip}</div></div><div class="dropzone" role="list"></div></div>`;
+    boardEl.appendChild(col);
+  });
+
+  renderAll();
+
+  // Controls
+  document.getElementById('addCardBtn').addEventListener('click', () => openModal());
+  document.getElementById('exportBtn').addEventListener('click', () => {
+    download('scrum_board.json', JSON.stringify(state, null, 2));
+  });
+  document.getElementById('importBtn').addEventListener('click', () => document.getElementById('importInput').click());
+  document.getElementById('importInput').addEventListener('change', e => {
+    const file = e.target.files[0]; if(!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try { state = JSON.parse(reader.result); save(); renderAll(); }
+      catch(e){ alert('Invalid JSON file'); }
+    };
+    reader.readAsText(file);
+  });
+  document.getElementById('printBtn').addEventListener('click', () => window.print());
+  document.getElementById('resetBtn').addEventListener('click', () => {
+    if(confirm('Reset to a blank board? This will clear current data.')){
+      state = clone(initialState); save(); renderAll();
+    }
+  });
+
+  // Modal actions
+  cancelBtn.addEventListener('click', closeModal);
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const payload = {
+      id: editing?.id || uid(),
+      title: titleInput.value.trim(),
+      desc: descInput.value.trim(),
+      ac: acInput.value.trim(),
+      tag: tagInput.value.trim()
+    };
+    if(!payload.title){ titleInput.focus(); return; }
+    const targetCol = colSelect.value;
+
+    if(editing){
+      // remove from old column first
+      const list = state[editing.colKey];
+      const idx = list.findIndex(x => x.id === editing.id);
+      if(idx > -1) list.splice(idx, 1);
+    }
+    state[targetCol].push(payload);
+    save(); renderAll(); closeModal();
+  });
+
+  // Render
+  function renderAll(){
+    document.querySelectorAll('.dropzone').forEach(z => z.innerHTML = '');
+    columns.forEach(c => state[c.key].forEach(card => renderCard(c.key, card)));
+    attachDnD();
+    markSaved();
+  }
+
+  function renderCard(colKey, card){
+    const zone = document.querySelector(`.column[data-key="${colKey}"] .dropzone`);
+    const tpl = document.getElementById('cardTemplate');
+    const el = tpl.content.firstElementChild.cloneNode(true);
+
+    el.dataset.id = card.id;
+    el.dataset.col = colKey;
+    el.querySelector('.title').textContent = card.title;
+    const meta = el.querySelector('.meta');
+    meta.innerHTML = card.tag ? `<span class="tag">${escapeHtml(card.tag)}</span>` : '<span class="muted">No tag</span>';
+    el.querySelector('.desc').textContent = card.desc || '—';
+    el.querySelector('.ac').textContent = card.ac || '—';
+
+    // Toggle details
+    el.querySelector('[data-toggle]').addEventListener('click', () => {
+      el.querySelector('.details').classList.toggle('hidden');
+    });
+
+    // Edit
+    el.querySelector('[data-edit]').addEventListener('click', () => {
+      editing = { colKey, id: card.id };
+      openModal(card, 'Edit Card');
+    });
+
+    // Delete
+    el.querySelector('[data-delete]').addEventListener('click', () => {
+      if(confirm('Delete this card?')){
+        const list = state[colKey];
+        const idx = list.findIndex(x => x.id === card.id);
+        if(idx > -1) list.splice(idx, 1);
+        save(); renderAll();
+      }
+    });
+
+    // Drag data
+    el.addEventListener('dragstart', (e) => {
+      e.dataTransfer.setData('text/plain', JSON.stringify({ id: card.id, col: colKey }));
+    });
+
+    zone.appendChild(el);
+  }
+
+  // Drag & Drop
+  function attachDnD(){
+    document.querySelectorAll('.dropzone').forEach(z => {
+      z.addEventListener('dragover', e => { e.preventDefault(); z.classList.add('dragover'); });
+      z.addEventListener('dragleave', () => z.classList.remove('dragover'));
+      z.addEventListener('drop', e => {
+        e.preventDefault(); z.classList.remove('dragover');
+        let payload; try{ payload = JSON.parse(e.dataTransfer.getData('text/plain')); } catch{ return; }
+        if(!payload) return;
+        const from = payload.col; const to = z.closest('.column').dataset.key;
+        const idx = state[from].findIndex(x => x.id === payload.id);
+        if(idx === -1) return;
+        const [item] = state[from].splice(idx,1);
+        state[to].push(item);
+        save(); renderAll();
+      });
+    });
+  }
+
+  // Modal helpers
+  function openModal(card=null, title='New Card'){
+    modalTitle.textContent = title;
+    overlay.classList.add('show');
+    if(card){
+      titleInput.value = card.title || '';
+      descInput.value = card.desc || '';
+      acInput.value = card.ac || '';
+      tagInput.value = card.tag || '';
+      colSelect.value = document.querySelector(`[data-id="${card.id}"]`)?.dataset.col || 'backlog';
+    } else {
+      form.reset();
+      colSelect.value = 'backlog';
+    }
+    setTimeout(() => titleInput.focus(), 50);
+  }
+  function closeModal(){
+    overlay.classList.remove('show');
+    editing = null;
+  }
+
+  // Storage / utils
+  function save(){ localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); markSaved(); }
+  function load(){ try{ const s = localStorage.getItem(STORAGE_KEY); return s ? JSON.parse(s) : null; }catch{ return null; } }
+  function uid(){ return 'c' + Math.random().toString(36).slice(2) + Date.now().toString(36); }
+  function clone(obj){ return JSON.parse(JSON.stringify(obj)); }
+  function download(filename, text){ const blob = new Blob([text], {type:'application/json'}); const url = URL.createObjectURL(blob); const a = document.createElement('a'); a.href = url; a.download = filename; a.click(); setTimeout(()=>URL.revokeObjectURL(url), 300); }
+  function markSaved(){ saveStatus.textContent = 'Saved'; }
+  function escapeHtml(s){ return String(s).replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch] || ch)); }
+  overlay.addEventListener('click', (e)=>{ if(e.target === overlay) closeModal(); });
+  document.addEventListener('keydown', (e)=>{ if(e.key === 'Escape' && overlay.classList.contains('show')) closeModal(); });
+</script>
+</body>
+</html>
